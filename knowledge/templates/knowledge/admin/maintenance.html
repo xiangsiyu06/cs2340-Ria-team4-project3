@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:knowledge_datasource_changelist' %}">Data sources</a>
+  &rsaquo; Knowledge base maintenance
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>{{ passage_count }} searchable passage{{ passage_count|pluralize }}.
+    {{ active_count }} active source{{ active_count|pluralize }} available for reload.</p>
+  <section class="module" aria-labelledby="reload-heading">
+    <h2 id="reload-heading">Reload knowledge base</h2>
+    <p>Re-import all active catalog pages and uploaded PDFs. Please wait for the results after submitting.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="button" name="operation" value="reload"{% if not active_count %} disabled{% endif %}>
+        Reload knowledge base
+      </button>
+    </form>
+    {% if failed_sources %}
+      <h3>Active sources with import errors</h3>
+      <ul>
+        {% for source in failed_sources %}
+          <li>{{ source.name }}: {{ source.last_error }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+  <section class="module" aria-labelledby="clear-heading">
+    <h2 id="clear-heading">Clear knowledge base</h2>
+    <p>Remove all indexed passages. Saved catalog URLs and PDF uploads are kept for the next reload.</p>
+    <form method="post">
+      {% csrf_token %}
+      <p>
+        <label><input type="checkbox" name="confirm_clear" value="yes" required>
+          I understand that the chatbot will have no searchable passages after clearing.</label>
+      </p>
+      <button type="submit" class="button" name="operation" value="clear">Clear knowledge base</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
