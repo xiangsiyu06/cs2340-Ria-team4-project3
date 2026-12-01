@@ -41,6 +41,36 @@ def source_sections(source):
     raise IngestionError("Choose a supported source type.")
 
 
+def build_source_chunks(source):
+    sections = prepare_chunks(source_sections(source))
+    if not sections:
+        raise IngestionError(
+            "The source contains no readable text. Check the page or use a PDF with a text layer."
+        )
+    return [
+        Chunk(
+            source=source, position=index, text=section.text, section=section.heading[:255],
+            page_number=section.page_number, anchor=section.anchor[:255],
+            vector=term_vector(section.text),
+        )
+        for index, section in enumerate(sections)
+    ]
+
+
+def replace_source_chunks(source, chunks):
+    """Publish prepared chunks inside the caller's guarded transaction."""
+    source.chunks.all().delete()
+    Chunk.objects.bulk_create(chunks)
+    source.mark_ready()
+
+
+def ingestion_error_message(source, exc):
+    if isinstance(exc, IngestionError):
+        return str(exc)
+    logger.exception("Could not ingest DataSource %s", source.pk)
+    return "Could not finish this import. Check the source and retry."
+
+
 def ingest_source(source: DataSource) -> None:
     """Replace this source's chunks atomically, recording its ingestion outcome."""
     source.refresh_from_db()
@@ -58,31 +88,13 @@ def ingest_source(source: DataSource) -> None:
         source_type=source.source_type, url=source.url, file=source.file.name or "",
     )
     try:
-        sections = prepare_chunks(source_sections(source))
-        if not sections:
-            raise IngestionError(
-                "The source contains no readable text. Check the page or use a PDF with a text layer."
-            )
-        chunks = [
-            Chunk(
-                source=source, position=index, text=section.text, section=section.heading[:255],
-                page_number=section.page_number, anchor=section.anchor[:255],
-                vector=term_vector(section.text),
-            )
-            for index, section in enumerate(sections)
-        ]
+        chunks = build_source_chunks(source)
         with transaction.atomic():
             if not attempt.update(status=DataSource.Status.INGESTING):
                 return
-            source.chunks.all().delete()
-            Chunk.objects.bulk_create(chunks)
-            source.mark_ready()
+            replace_source_chunks(source, chunks)
     except Exception as exc:
-        if isinstance(exc, IngestionError):
-            message = str(exc)
-        else:
-            logger.exception("Could not ingest DataSource %s", source.pk)
-            message = "Could not finish this import. Check the source and retry."
+        message = ingestion_error_message(source, exc)
         with transaction.atomic():
             if attempt.update(status=DataSource.Status.INGESTING):
                 source.mark_failed(message)

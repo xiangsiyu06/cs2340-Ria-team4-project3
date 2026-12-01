@@ -1,0 +1,8 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {{ block.super }}
+  {% if perms.knowledge.change_datasource and not is_popup %}
+    <li><a href="{% url 'admin:knowledge_datasource_maintenance' %}">Knowledge base maintenance</a></li>
+  {% endif %}
+{% endblock %}
