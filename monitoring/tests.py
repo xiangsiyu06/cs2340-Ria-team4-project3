@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -71,6 +72,23 @@ class MonitoringAdminTests(TestCase):
         response = self.client.get(self.logs_url)
         self.assertContains(response, 'Chat performance')
         self.assertContains(response, '200.0 ms')
+        self.assertEqual(response.context['performance']['failures'], 1)
+
+    def test_usage_log_filters_rows_and_summary_together(self):
+        QueryLog.objects.create(
+            requested_at=datetime(2026, 12, 1, 20, 15, 10, tzinfo=timezone.utc),
+            duration_ms=100, status_code=200,
+        )
+        QueryLog.objects.create(
+            requested_at=datetime(2026, 12, 1, 20, 15, 20, tzinfo=timezone.utc),
+            duration_ms=300, status_code=503,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.get(self.logs_url, {'status_code__exact': 503})
+        self.assertEqual(response.context['cl'].result_count, 1)
+        self.assertContains(response, '2026-12-01 20:15:20')
+        self.assertNotContains(response, '2026-12-01 20:15:10')
+        self.assertContains(response, '300.0 ms')
         self.assertEqual(response.context['performance']['failures'], 1)
 
     def test_administrators_cannot_edit_or_delete_log_entries(self):

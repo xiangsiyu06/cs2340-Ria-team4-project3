@@ -2,10 +2,11 @@
 
 {% block content %}
   <section class="module" aria-labelledby="chat-performance">
-    <h2 id="chat-performance">Chat performance</h2>
+    <h2 id="chat-performance">Chat performance and usage</h2>
     <table aria-labelledby="chat-performance">
-      <thead><tr><th scope="col">Average response time</th><th scope="col">Failed queries</th></tr></thead>
+      <thead><tr><th scope="col">Queries</th><th scope="col">Average response time</th><th scope="col">Failed queries</th></tr></thead>
       <tbody><tr>
+        <td>{{ cl.result_count }}</td>
         <td>{% if performance.average_duration is None %}—{% else %}{{ performance.average_duration|floatformat:1 }} ms{% endif %}</td>
         <td>{{ performance.failures }}</td>
       </tr></tbody>
