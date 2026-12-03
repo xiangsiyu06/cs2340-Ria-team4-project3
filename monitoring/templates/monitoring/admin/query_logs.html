@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+
+{% block content %}
+  <section class="module" aria-labelledby="chat-performance">
+    <h2 id="chat-performance">Chat performance</h2>
+    <table aria-labelledby="chat-performance">
+      <thead><tr><th scope="col">Average response time</th><th scope="col">Failed queries</th></tr></thead>
+      <tbody><tr>
+        <td>{% if performance.average_duration is None %}—{% else %}{{ performance.average_duration|floatformat:1 }} ms{% endif %}</td>
+        <td>{{ performance.failures }}</td>
+      </tr></tbody>
+    </table>
+  </section>
+  {{ block.super }}
+{% endblock %}
