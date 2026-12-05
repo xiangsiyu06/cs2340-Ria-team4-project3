@@ -81,6 +81,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .welcome-symbol svg circle:first-child { stroke: #c7d3bd; }
 .welcome h1 { font: 50px/1.09 var(--font-display); letter-spacing: -2px; margin: 12px 0 14px; font-weight: 400; }
 .welcome h1 em { color: var(--forest); font-weight: 400; }
+.comparison-welcome .button { margin-top: 14px; }
 .welcome-description { color: var(--muted); font-size: 12px; line-height: 1.9; margin: 0; }
 .suggestions { margin: 24px auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 775px; }
 .suggestion { position: relative; padding: 18px 16px 21px; min-width: 0; border: 1px solid var(--line); border-radius: 11px; text-align: left; background: var(--white); transition: border-color .15s, transform .15s; }
@@ -192,7 +193,7 @@ details[open] .source-chevron { transform: rotate(45deg); }
   .brand { font-size: 20px; } .brand-mark { width: 36px; height: 36px; border-radius: 10px; font-size: 24px; } .brand small { display: none; }
   .workspace-label, .sidebar-note, .sidebar-footer, .chat-nav, .topbar { display: none; }
   .nav-item { margin: 0; padding: 7px; width: auto; font-size: 11px; gap: 5px; } .nav-item svg { width: 16px; height: 16px; }
-  .sidebar nav { display: flex; align-items: center; } .sources-nav .nav-label { display: none; }
+  .sidebar nav { display: flex; align-items: center; } .sources-nav .nav-label, .planner-nav .nav-label { display: none; }
   .planner-nav .nav-label { display: none; }
   .knowledge-page { padding: 20px 15px; }
   .chat-page { height: calc(100dvh - 67px); padding: 14px 20px 12px; }

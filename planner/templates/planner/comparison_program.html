@@ -1,0 +1,17 @@
+<section class="card progress-summary">
+  <p class="program-role">{{ role }}</p>
+  <h2 class="progress-count">{{ summary.progress.program.major }}</h2>
+  <p>{{ summary.progress.program.catalog_year }}{% if summary.progress.program.thread %} · {{ summary.progress.program.thread }}{% endif %}</p>
+  <p>{{ summary.progress.satisfied_count }} of {{ summary.progress.total_count }} listed requirements satisfied</p>
+  {% if summary.remaining is not None %}
+    <p><strong>{{ summary.remaining }}</strong> credit hours still needed</p>
+    <p><strong>{{ summary.semesters }}</strong> estimated semester{{ summary.semesters|pluralize }} remaining</p>
+  {% else %}
+    <p>Credit and semester estimates unavailable for this program.</p>
+  {% endif %}
+  <ul class="program-sources" aria-label="{{ role }} sources">
+    {% for source in summary.sources %}
+    <li><a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.name }}{% if source.page %}, page {{ source.page }}{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</section>
