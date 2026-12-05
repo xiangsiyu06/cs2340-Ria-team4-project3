@@ -37,4 +37,5 @@ def progress_results(request):
     return render(request, 'planner/progress_results.html', {
         'progress': progress,
         'edit_url': f"{reverse('planner:progress')}?{urlencode(entered)}",
+        'switch_url': f"{reverse('planner:compare')}?{urlencode({'current': progress.program.pk, 'courses': ', '.join(progress.completed_courses)})}",
     })

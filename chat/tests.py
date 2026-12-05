@@ -58,6 +58,7 @@ class ConnectedChatTests(TestCase):
         sent = json.loads(provider.call_args.args[0].data)
         self.assertIn("3 Credit Hours", sent["messages"][1]["content"])
 
+    @patch.dict("os.environ", {"LLM_API_KEY": "integration-test-key"})
     @patch("rag.llm.urlopen")
     def test_unsupported_question_uses_real_no_result_flow(self, provider):
         result = self.ask("How do I bake sourdough bread?").json()
@@ -72,6 +73,7 @@ class ConnectedChatTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("answer", response.json())
 
+    @patch.dict("os.environ", {"LLM_API_KEY": "integration-test-key"})
     @patch("rag.llm.urlopen")
     def test_inactive_document_is_not_used(self, provider):
         self.source.is_active = False

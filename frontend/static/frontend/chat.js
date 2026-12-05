@@ -9,6 +9,10 @@ const status = document.querySelector('#request-status');
 const errorBox = document.querySelector('#request-error');
 const errorText = document.querySelector('#error-text');
 const retry = document.querySelector('#retry-question');
+const attachedComparison = document.querySelector('#comparison-context');
+const questionContext = attachedComparison ? JSON.parse(attachedComparison.textContent) : '';
+const questionLimit = input.maxLength - questionContext.length;
+input.maxLength = questionLimit;
 let busy = false;
 let failedQuestion = null;
 
@@ -20,8 +24,8 @@ function element(tag, className, text) {
 }
 
 function updateComposer() {
-  document.querySelector('#character-count').textContent = `${input.value.length.toLocaleString('en-US')} / 2,000`;
-  send.disabled = busy || !input.value.trim() || input.value.length > 2000;
+  document.querySelector('#character-count').textContent = `${input.value.length.toLocaleString('en-US')} / ${questionLimit.toLocaleString('en-US')}`;
+  send.disabled = busy || !input.value.trim() || input.value.length > questionLimit;
 }
 
 function setBusy(value) {
@@ -102,7 +106,7 @@ function validAnswer(data) {
 }
 
 async function ask(question, isRetry = false) {
-  if (busy || !question || question.length > 2000) return;
+  if (busy || !question || question.length > questionLimit) return;
   errorBox.hidden = true;
   welcome.hidden = true;
   conversation.hidden = false;
@@ -124,7 +128,7 @@ async function ask(question, isRetry = false) {
         'Accept': 'application/json',
         'X-CSRFToken': form.querySelector('[name="csrfmiddlewaretoken"]').value,
       },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question: questionContext + question }),
       signal: controller.signal,
     });
     if (!response.ok) {

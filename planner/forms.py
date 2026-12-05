@@ -6,20 +6,7 @@ from .models import DegreeProgram
 MAX_COURSES = 100
 
 
-class DegreeProgressForm(forms.Form):
-    """C1 progress form. Choices come from the programs that have requirements loaded.
-
-    When valid, ``cleaned_data['program']`` is the chosen DegreeProgram and
-    ``cleaned_data['courses']`` is the list of normalized course codes.
-    """
-
-    major = forms.ChoiceField(error_messages={'required': 'Choose your major.'})
-    catalog_year = forms.ChoiceField(
-        label='Catalog year',
-        help_text='The catalog you follow, usually the year you started at Georgia Tech.',
-        error_messages={'required': 'Choose your catalog year.'},
-    )
-    thread = forms.ChoiceField(label='Thread or concentration', required=False)
+class CompletedCoursesForm(forms.Form):
     courses = forms.CharField(
         label='Completed courses',
         max_length=3000,
@@ -27,19 +14,6 @@ class DegreeProgressForm(forms.Form):
         help_text='Separate courses with commas or new lines. "cs1331" and "CS-1331" both work.',
         error_messages={'required': "Enter the courses you've completed."},
     )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.programs = list(DegreeProgram.objects.available())
-        majors = sorted({p.major for p in self.programs})
-        years = sorted({p.catalog_year for p in self.programs}, reverse=True)
-        self.fields['major'].choices = [('', 'Choose a major')] + [(m, m) for m in majors]
-        self.fields['catalog_year'].choices = [('', 'Choose a year')] + [(y, y) for y in years]
-        threads = [
-            (major, [(t, t) for t in sorted({p.thread for p in self.programs if p.major == major and p.thread})])
-            for major in majors
-        ]
-        self.fields['thread'].choices = [('', 'None')] + [group for group in threads if group[1]]
 
     def clean_courses(self):
         codes, unrecognized = read_courses(self.cleaned_data['courses'])
@@ -53,6 +27,36 @@ class DegreeProgressForm(forms.Form):
         if len(codes) > MAX_COURSES:
             raise forms.ValidationError(f'Enter at most {MAX_COURSES} courses.')
         return codes
+
+
+class DegreeProgressForm(CompletedCoursesForm):
+    """C1 progress form. Choices come from the programs that have requirements loaded.
+
+    When valid, ``cleaned_data['program']`` is the chosen DegreeProgram and
+    ``cleaned_data['courses']`` is the list of normalized course codes.
+    """
+
+    major = forms.ChoiceField(error_messages={'required': 'Choose your major.'})
+    catalog_year = forms.ChoiceField(
+        label='Catalog year',
+        help_text='The catalog you follow, usually the year you started at Georgia Tech.',
+        error_messages={'required': 'Choose your catalog year.'},
+    )
+    thread = forms.ChoiceField(label='Thread or concentration', required=False)
+    field_order = ('major', 'catalog_year', 'thread', 'courses')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.programs = list(DegreeProgram.objects.available())
+        majors = sorted({p.major for p in self.programs})
+        years = sorted({p.catalog_year for p in self.programs}, reverse=True)
+        self.fields['major'].choices = [('', 'Choose a major')] + [(m, m) for m in majors]
+        self.fields['catalog_year'].choices = [('', 'Choose a year')] + [(y, y) for y in years]
+        threads = [
+            (major, [(t, t) for t in sorted({p.thread for p in self.programs if p.major == major and p.thread})])
+            for major in majors
+        ]
+        self.fields['thread'].choices = [('', 'None')] + [group for group in threads if group[1]]
 
     def clean(self):
         cleaned = super().clean()
@@ -72,4 +76,28 @@ class DegreeProgressForm(forms.Form):
             else:
                 self.add_error('thread', f'That thread isn\'t part of {major} {year}.')
         cleaned['program'] = program
+        return cleaned
+
+
+class MajorSwitchForm(CompletedCoursesForm):
+    current = forms.ModelChoiceField(
+        DegreeProgram.objects.none(), label='Current program', empty_label='Choose your current program',
+    )
+    target = forms.ModelChoiceField(
+        DegreeProgram.objects.none(), label='Target program', empty_label='Choose a target program',
+    )
+    field_order = ('current', 'target', 'courses')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        programs = DegreeProgram.objects.available()
+        self.can_compare = len({program.major for program in programs}) >= 2
+        self.fields['current'].queryset = programs
+        self.fields['target'].queryset = programs
+
+    def clean(self):
+        cleaned = super().clean()
+        current, target = cleaned.get('current'), cleaned.get('target')
+        if current and target and current.major == target.major:
+            self.add_error('target', 'Choose a different major to compare with your current major.')
         return cleaned

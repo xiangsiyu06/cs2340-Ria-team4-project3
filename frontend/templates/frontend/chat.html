@@ -1,9 +1,25 @@
 {% extends 'frontend/base.html' %}
 {% load static %}
+{% block extra_head %}{% if comparison_context %}<meta name="referrer" content="same-origin">{% endif %}{% endblock %}
+{% block chat_current %}{% if not comparison_context %}aria-current="page"{% endif %}{% endblock %}
 {% block content %}
 <div class="chat-page" data-chat-app data-api-url="{{ chat_api_url }}">
   {% if is_preview %}<div class="preview-banner" role="note"><strong>UI preview</strong> Fixed sample answers and sources. No live academic information. <a href="{% url 'frontend:chat' %}">Leave preview ↗</a></div>{% endif %}
-  <div class="chat-toolbar"><span class="section-label">YOUR ACADEMIC COMPANION</span><button id="new-chat" class="button button-subtle" type="button" disabled><span aria-hidden="true">＋</span> New conversation</button></div>
+  {% url 'planner:compare' as compare_url %}
+  <div class="chat-toolbar">
+    {% if comparison_url %}<a class="button button-subtle" href="{{ comparison_url }}">Back to comparison</a>
+    {% elif compare_url %}<a class="button button-subtle" href="{{ compare_url }}">Compare majors</a>
+    {% else %}<span class="section-label">YOUR ACADEMIC COMPANION</span>{% endif %}
+    <button id="new-chat" class="button button-subtle" type="button" disabled><span aria-hidden="true">＋</span> New conversation</button>
+  </div>
+  {% if comparison_context %}
+  {{ comparison_context|json_script:'comparison-context' }}
+  <section id="welcome" class="welcome comparison-welcome" aria-labelledby="welcome-title">
+    <h1 id="welcome-title">Ask about switching majors</h1>
+    <p class="welcome-description">Your comparison stays attached as you ask follow-up questions.</p>
+    <button class="button" type="button" data-question="{{ comparison_prompt }}">Suggest a question</button>
+  </section>
+  {% else %}
   <section id="welcome" class="welcome" aria-labelledby="welcome-title">
     <div class="welcome-symbol" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25"/><path d="m41 23-5 13-13 5 5-13 13-5Z"/><circle cx="32" cy="32" r="2"/><path d="M32 3v7m0 44v7M3 32h7m44 0h7"/></svg></div>
     <span class="eyebrow">LESS GUESSWORK. MORE POSSIBILITY.</span>
@@ -22,6 +38,7 @@
     </div>
     <div class="source-promise"><span aria-hidden="true">⊙</span> Answers with sources, so you can see the bigger picture.</div>
   </section>
+  {% endif %}
   <section id="conversation" class="conversation" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text" hidden></section>
   <div class="composer-area">
     <div id="request-status" class="request-status" role="status"></div>

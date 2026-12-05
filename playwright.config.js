@@ -13,7 +13,7 @@ module.exports = defineConfig({
     reuseExistingServer: false,
   }, {
     command: '.venv/bin/python manage.py runserver 127.0.0.1:8002 --noreload',
-    env: { DEBUG: 'True', ALLOWED_HOSTS: '127.0.0.1,localhost' },
+    env: { DEBUG: 'True', ALLOWED_HOSTS: '127.0.0.1,localhost', LLM_API_KEY: '' },
     url: 'http://127.0.0.1:8002/chat/',
     reuseExistingServer: false,
   }],

@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Compare majors · DegreeGuide{% endblock %}
+{% block extra_head %}
+<meta name="referrer" content="same-origin">
+<link rel="stylesheet" href="{% static 'planner/planner.css' %}">
+{% endblock %}
+{% block breadcrumb %}Compare majors{% endblock %}
+{% block chat_current %}{% endblock %}
+{% block content %}
+<div class="planner-page comparison-page">
+  <h1>Compare majors</h1>
+  {% if after %}
+    <p class="planner-lead">Comparison for {{ after.progress.completed_courses|length }} completed course{{ after.progress.completed_courses|length|pluralize }}.</p>
+    <div class="planner-actions comparison-actions">
+      <a class="button" href="{{ edit_url }}">Edit comparison</a>
+      <a class="button" href="{{ follow_up_url }}">Ask a follow-up</a>
+      <button class="button button-primary" type="button" onclick="window.print()">Print or save PDF</button>
+    </div>
+    <div class="progress-columns comparison-programs">
+      {% include 'planner/comparison_program.html' with summary=before role='Current program' only %}
+      {% include 'planner/comparison_program.html' with summary=after role='Target program' only %}
+    </div>
+    <section class="card comparison-section">
+      <h2>Estimated change</h2>
+      {% if credit_delta is not None %}
+        <p class="comparison-delta">{{ credit_delta|stringformat:'+d' }} credit hours · {{ semester_delta|stringformat:'+d' }} estimated semester{{ semester_delta|pluralize }}</p>
+        <p>Compared with staying in your current program.</p>
+      {% else %}
+        <p>The available requirements do not have enough credit data to estimate the change.</p>
+      {% endif %}
+      <p class="planner-note">Estimates cover the listed requirements at {{ credit_load }} credit hours per semester. Prerequisites, course availability, and requirements without specific course codes can change the timeline. Confirm with your academic advisor.</p>
+    </section>
+    <section class="comparison-section">
+      <h2>How your courses count toward {{ after.progress.program.major }}</h2>
+      {% if after.progress.unused_courses == after.progress.completed_courses %}
+        <p>None of the entered courses count toward the target requirements shown.</p>
+      {% else %}
+        {% for requirement in after.progress.requirements %}
+          {% if requirement.used_courses %}
+            {% include 'planner/requirement.html' with hide_missing=True %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+      <h3>Courses not applied to the listed target requirements</h3>
+      <p>{{ after.progress.unused_courses|join:", "|default:"None." }}</p>
+      {% if after.progress.unused_courses %}<p class="planner-empty">These courses may still count toward electives or other requirements outside this comparison.</p>{% endif %}
+    </section>
+    <section class="comparison-section">
+      <h2>Still needed for {{ after.progress.program.major }}</h2>
+      {% for requirement in after.progress.still_needed %}
+        {% include 'planner/requirement.html' with hide_counted=True %}
+      {% empty %}
+        <p>{% if after.progress.is_complete %}All listed target requirements are satisfied.{% else %}No target requirements are currently available.{% endif %}</p>
+      {% endfor %}
+    </section>
+  {% else %}
+    <p class="planner-lead">See how your completed courses count toward another major. Each program option includes its catalog year and any thread or concentration.</p>
+    {% if form.can_compare or form.is_bound %}
+    <form class="card planner-form" method="get" action="{% url 'planner:compare' %}">
+      <input type="hidden" name="compare" value="1">
+      {{ form }}
+      <button class="button button-primary" type="submit">Compare majors</button>
+    </form>
+    {% else %}
+    <div class="card"><p class="planner-empty">Comparison becomes available when requirements for at least two majors have been loaded.</p></div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

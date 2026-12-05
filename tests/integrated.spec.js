@@ -11,8 +11,10 @@ test('shared project sends a real CSRF-protected request to the RAG endpoint', a
   const response = await responsePromise;
   expect(response.status()).toBe(200);
   expect(response.request().headers()['x-csrftoken']).toBeTruthy();
-  expect((await response.json()).sources).toEqual([]);
-  await expect(page.locator('.message-assistant')).toContainText("so I won't guess");
+  const result = await response.json();
+  expect(result.sources).toEqual([]);
+  expect(result.answer).toMatch(/couldn't find an answer/i);
+  await expect(page.locator('.message-assistant .message-body')).toHaveText(result.answer);
   await expect(page.locator('.message-assistant .question-type')).toBeVisible();
   await expect(page.locator('.answer-sources')).toContainText('No sources were returned');
 });
