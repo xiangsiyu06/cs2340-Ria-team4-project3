@@ -1,0 +1,207 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  #accuracy-page table { width: 100%; }
+  #accuracy-page td { vertical-align: top; }
+  #accuracy-page .note { color: var(--body-quiet-color); font-size: 0.85em; margin-top: 4px; }
+  #accuracy-page .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: bold; }
+  #accuracy-page .pill.passed { background: #dafbe1; color: #116329; }
+  #accuracy-page .pill.failed { background: #ffebe9; color: #a40e26; }
+  #accuracy-page .pill.error, #accuracy-page .pill.waiting { background: #fff8c5; color: #6b4400; }
+  #accuracy-page .reply { white-space: pre-wrap; margin: 6px 0 0; }
+  #accuracy-page .col-question { width: 24%; }
+  #accuracy-page .col-expected { width: 28%; }
+  #accuracy-page #run-summary { font-size: 1.1em; font-weight: bold; }
+  #accuracy-page #run-all { padding: 10px 18px; font-size: 1em; }
+  #accuracy-page #accuracy-form { margin-bottom: 14px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; Answer accuracy
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div id="accuracy-page">
+  {% if can_run %}
+  <form id="accuracy-form" method="post">
+    {% csrf_token %}
+    <button type="submit" class="button default" id="run-all">Run all</button>
+    <span id="run-status" role="status" style="margin-left: 1em;"></span>
+  </form>
+  <p id="run-summary" hidden></p>
+  {% endif %}
+
+  <div class="module">
+    <table id="cases">
+      <caption>Known questions ({{ cases|length }})</caption>
+      <thead>
+        <tr><th scope="col">#</th><th scope="col" class="col-question">Question</th>
+          <th scope="col" class="col-expected">Correct answer</th><th scope="col">Latest result</th>
+          {% if can_run %}<th scope="col"></th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for case in cases %}
+        <tr data-key="{{ case.key }}">
+          <td>{{ forloop.counter }}</td>
+          <td>
+            {% for earlier in case.before %}<div class="note">After: “{{ earlier }}”</div>{% endfor %}
+            {{ case.question }}
+          </td>
+          <td>
+            {{ case.expected }}
+            {% if case.source %}<div class="note">Source: {{ case.source }}</div>{% endif %}
+            {% if case.question_type %}<div class="note">Type: {{ case.question_type }}</div>{% endif %}
+          </td>
+          <td class="result">—</td>
+          {% if can_run %}<td><button type="button" class="button run-one">Run</button></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="module" id="history">
+    <table>
+      <caption>Run history</caption>
+      <thead><tr><th scope="col">Started (UTC)</th><th scope="col">By</th><th scope="col">Model</th>
+        <th scope="col">Questions</th><th scope="col">Passed</th><th scope="col">Failed</th>
+        <th scope="col">Not graded</th><th scope="col">Accuracy</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {% for run in recent_runs %}
+        <tr>
+          <td>{{ run.started_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ run.started_by|default:"—" }}</td>
+          <td>{{ run.model_name }}</td>
+          <td>{{ run.planned }}</td>
+          <td>{{ run.passed }}</td><td>{{ run.failed }}</td><td>{{ run.errors }}</td>
+          <td>{% if run.accuracy is None %}—{% else %}{{ run.accuracy }}%{% endif %}</td>
+          <td><a href="{% url 'admin:rag_accuracyrun_change' run.pk %}">Details</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9">No runs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+{{ latest|json_script:"latest-results" }}
+<script>
+(function () {
+  const latest = JSON.parse(document.getElementById('latest-results').textContent);
+  const rows = {};
+  document.querySelectorAll('#cases tbody tr').forEach(row => { rows[row.dataset.key] = row; });
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function show(key, result) {
+    const cell = rows[key].querySelector('.result');
+    cell.replaceChildren(el('span', 'pill ' + result.outcome, result.label));
+    if (result.reasons) cell.append(el('div', null, result.reasons));
+    if (result.answer || result.run) {
+      const details = el('details');
+      details.append(el('summary', null, 'Reply' + (result.seconds ? ' (' + result.seconds + ' s)' : '')));
+      if (result.answer) details.append(el('p', 'reply', result.answer));
+      details.append(el('div', 'note', result.sources.length ? 'Sources: ' + result.sources.join('; ') : 'No sources'));
+      if (result.question_type) details.append(el('div', 'note', 'Type: ' + result.question_type));
+      if (result.run) details.append(el('div', 'note', 'Run #' + result.run + ', ' + result.when));
+      cell.append(details);
+    }
+  }
+
+  function waiting(key, text) {
+    rows[key].querySelector('.result').replaceChildren(el('span', 'pill waiting', text));
+  }
+
+  Object.entries(latest).forEach(([key, result]) => { if (rows[key]) show(key, result); });
+
+  const form = document.getElementById('accuracy-form');
+  if (!form) return;
+  const token = form.querySelector('[name=csrfmiddlewaretoken]').value;
+  const status = document.getElementById('run-status');
+  const summary = document.getElementById('run-summary');
+  const buttons = Array.from(document.querySelectorAll('#run-all, .run-one'));
+  const secondsPerCall = {{ seconds_per_call }};
+  const urls = {
+    start: "{% url 'admin:rag_accuracy_start' %}",
+    runCase: "{% url 'admin:rag_accuracy_run_case' %}",
+    finish: "{% url 'admin:rag_accuracy_finish' %}",
+  };
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  async function post(url, fields) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {'X-CSRFToken': token, 'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams(fields || {}),
+      credentials: 'same-origin',
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'The request failed (' + response.status + ').');
+    return data;
+  }
+
+  async function run(key) {
+    buttons.forEach(button => { button.disabled = true; });
+    summary.hidden = true;
+    try {
+      const started = await post(urls.start, key ? {key: key} : {});
+      started.cases.forEach(item => waiting(item.key, 'Waiting'));
+      for (let index = 0; index < started.cases.length; index++) {
+        const item = started.cases[index];
+        const began = Date.now();
+        status.textContent = (index + 1) + ' / ' + started.cases.length;
+        waiting(item.key, 'Asking…');
+        let result = await post(urls.runCase, {run: started.run, key: item.key});
+        if (result.outcome === 'error') {
+          // Usually the per-minute limit: wait, then ask this question once more.
+          status.textContent = (index + 1) + ' / ' + started.cases.length + ' (retrying)';
+          await sleep(25000);
+          result = await post(urls.runCase, {run: started.run, key: item.key});
+        }
+        show(item.key, result);
+        const wait = item.calls * secondsPerCall * 1000 - (Date.now() - began);
+        if (index < started.cases.length - 1 && wait > 0) await sleep(wait);
+      }
+      const done = await post(urls.finish, {run: started.run});
+      status.textContent = '';
+      if (!key) {
+        summary.hidden = false;
+        summary.textContent = done.passed + ' / ' + (done.passed + done.failed) + ' passed' +
+          (done.accuracy === null ? '' : ' (' + done.accuracy + '%)') +
+          (done.errors ? ', ' + done.errors + ' not graded' : '') + ' ';
+        const link = el('a', null, 'Details');
+        link.href = done.url;
+        summary.append(link);
+      }
+      // Show the new run in the history without leaving the page.
+      const page = await fetch(window.location.href, {credentials: 'same-origin'});
+      const fresh = new DOMParser().parseFromString(await page.text(), 'text/html').getElementById('history');
+      if (fresh) document.getElementById('history').replaceWith(fresh);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); run(null); });
+  document.querySelectorAll('.run-one').forEach(button => {
+    button.addEventListener('click', () => run(button.closest('tr').dataset.key));
+  });
+})();
+</script>
+{% endblock %}
