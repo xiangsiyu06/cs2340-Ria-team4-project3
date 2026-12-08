@@ -119,3 +119,20 @@ US1 and the PythonAnywhere deployment belong to Yinuo Chen.
 - Work only on your own stories and your own app. Post on Teams before you change a shared file (`config/settings.py`, `config/urls.py`, or the base template).
 - Never commit `.env` or any API key. If you add a new environment variable, add it to `.env.example` with a placeholder value.
 - A story counts only when all of it works on the deployed site. A partly finished story earns nothing.
+
+## Load the undergraduate catalog
+
+The 2026–2027 snapshot records the official Georgia Tech catalog URLs and
+course rules supported by the planner. The importer downloads missing catalog
+pages for chat retrieval and adds missing planner options. It preserves
+existing course requirements and indexed sources. It needs HTTPS access to
+`catalog.gatech.edu` and does not use a model API key.
+
+```bash
+python manage.py migrate
+python manage.py import_undergraduate_catalog          # dry run, no writes committed
+python manage.py import_undergraduate_catalog --apply  # persist the import
+```
+
+The planner can check explicit course rules. Consult the cited catalog for
+grade rules, substitutions and elective restrictions.
